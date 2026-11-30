@@ -1,0 +1,13 @@
+{
+  "name": "cs16-autobattler-chat",
+  "version": "1.0.0",
+  "description": "CS 1.6 Auto-Battler with World Chat",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "socket.io": "^4.7.5"
+  }
+}
