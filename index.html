@@ -1,0 +1,1451 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CS 1.6 Auto-Battler + Всемирный чат</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    body {
+      margin: 0;
+      padding: 12px;
+      background: #141712;
+      color: #d6dcc8;
+    }
+    h1, h2, h3 {
+      margin: 0 0 8px 0;
+      color: #c4b550;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+    .panel {
+      background: #252a1e;
+      border: 1px solid #4c5844;
+      border-radius: 6px;
+      padding: 12px;
+      margin-bottom: 12px;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.45);
+    }
+    .top-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    button, select, input[type="text"] {
+      background: #333a29;
+      color: #e4ead5;
+      border: 1px solid #6b7a5e;
+      padding: 7px 11px;
+      border-radius: 4px;
+      font-size: 13px;
+    }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      transition: 0.15s;
+    }
+    button:hover:not(:disabled) {
+      background: #48523a;
+      border-color: #c4b550;
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .btn-start {
+      background: #3d6326;
+      border-color: #79b84f;
+      color: #fff;
+      font-size: 14px;
+      padding: 9px 18px;
+    }
+    .btn-start:hover:not(:disabled) {
+      background: #4c7d2f;
+    }
+    .btn-stop {
+      background: #6e2929;
+      border-color: #c45050;
+    }
+
+    /* Сетка команд */
+    .teams-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 850px) {
+      .teams-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .team-ct h2 { color: #78aaff; }
+    .team-t h2 { color: #ff7369; }
+
+    .bot-card {
+      background: #1c2017;
+      border: 1px solid #3c4635;
+      border-radius: 5px;
+      padding: 8px;
+      margin-bottom: 8px;
+      display: grid;
+      grid-template-columns: 46px 1fr;
+      gap: 10px;
+      align-items: center;
+    }
+    .bot-avatar {
+      width: 46px;
+      height: 54px;
+      object-fit: contain;
+      background: #11140e;
+      border: 1px solid #3c4635;
+      border-radius: 4px;
+    }
+    .bot-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      font-weight: bold;
+      font-size: 14px;
+    }
+    .bot-selectors {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 5px;
+    }
+    .bot-selectors select {
+      width: 100%;
+      padding: 4px 6px;
+      font-size: 12px;
+    }
+
+    /* Поле боя (A и B) */
+    .battlefield-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 850px) {
+      .battlefield-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .site-box {
+      background: #191d14;
+      border: 1px solid #4c5844;
+      border-radius: 6px;
+      padding: 10px;
+      position: relative;
+    }
+    .site-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #384131;
+      padding-bottom: 6px;
+      margin-bottom: 8px;
+    }
+    .site-title {
+      font-size: 16px;
+      font-weight: bold;
+      color: #e6d365;
+    }
+    .c4-badge {
+      background: #7a1c1c;
+      color: #ffd4d4;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: bold;
+      animation: pulse 0.8s infinite alternate;
+    }
+    @keyframes pulse {
+      from { opacity: 0.65; }
+      to { opacity: 1; }
+    }
+
+    .track {
+      position: relative;
+      height: 112px;
+      background: linear-gradient(90deg, rgba(66,114,191,0.18) 0%, rgba(40,46,34,0.6) 50%, rgba(191,72,66,0.18) 100%);
+      border: 1px solid #394232;
+      border-radius: 4px;
+      margin-bottom: 8px;
+      overflow: hidden;
+    }
+    .track-center-line {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      bottom: 0;
+      border-left: 1px dashed rgba(230, 211, 101, 0.35);
+    }
+    .obstacle-box {
+      position: absolute;
+      bottom: 18px;
+      width: 18px;
+      height: 22px;
+      transform: translateX(-50%);
+      background: #5c462c;
+      border: 1px solid #9c7b52;
+      border-radius: 2px;
+      box-shadow: inset 0 0 0 2px rgba(0,0,0,0.25);
+      z-index: 1;
+    }
+    .obstacle-box::after {
+      content: "📦";
+      font-size: 12px;
+      position: absolute;
+      top: 1px;
+      left: 1px;
+    }
+    .track-label-left {
+      position: absolute;
+      left: 6px;
+      top: 4px;
+      font-size: 10px;
+      color: #78aaff;
+    }
+    .track-label-right {
+      position: absolute;
+      right: 6px;
+      top: 4px;
+      font-size: 10px;
+      color: #ff7369;
+    }
+    .track-label-mid {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: 2px;
+      font-size: 10px;
+      color: #c4b550;
+      background: rgba(0,0,0,0.6);
+      padding: 1px 5px;
+      border-radius: 3px;
+      z-index: 2;
+    }
+    .unit-marker {
+      position: absolute;
+      width: 34px;
+      height: 44px;
+      transform: translateX(-50%);
+      transition: left 0.22s linear;
+      text-align: center;
+      z-index: 3;
+    }
+    .unit-marker img {
+      width: 28px;
+      height: 32px;
+      object-fit: contain;
+    }
+    .unit-marker.dead {
+      opacity: 0.25;
+      filter: grayscale(100%);
+    }
+    .unit-hp-mini {
+      height: 3px;
+      background: #333;
+      border-radius: 2px;
+      overflow: hidden;
+      margin-top: 1px;
+    }
+    .unit-hp-mini div {
+      height: 100%;
+      background: #5cd65c;
+    }
+
+    .site-roster {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      font-size: 12px;
+    }
+    .roster-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #22271c;
+      padding: 4px 6px;
+      border-radius: 3px;
+      margin-bottom: 4px;
+      border-left: 3px solid transparent;
+    }
+    .roster-row.ct { border-left-color: #5b9aff; }
+    .roster-row.t { border-left-color: #ff6257; }
+    .roster-row.dead { opacity: 0.45; text-decoration: line-through; }
+    .weapon-mini-icon {
+      height: 15px;
+      vertical-align: middle;
+      filter: brightness(1.15);
+    }
+
+    /* Лог и киллфид */
+    .logs-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 850px) {
+      .logs-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .log-box {
+      height: 290px;
+      overflow-y: auto;
+      background: #10130d;
+      border: 1px solid #3c4635;
+      border-radius: 4px;
+      padding: 8px;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .log-entry {
+      padding: 3px 5px;
+      border-bottom: 1px solid #1d2218;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .log-time {
+      color: #849178;
+      font-size: 11px;
+      font-family: monospace;
+    }
+    .log-site {
+      background: #2e3626;
+      color: #e6d365;
+      font-size: 11px;
+      padding: 1px 5px;
+      border-radius: 3px;
+      font-weight: bold;
+    }
+    .ct-name { color: #78aaff; font-weight: bold; }
+    .t-name { color: #ff7369; font-weight: bold; }
+    .killfeed-entry {
+      background: rgba(0, 0, 0, 0.72);
+      border: 1px solid #4a4028;
+      padding: 5px 8px;
+      margin-bottom: 5px;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      font-size: 13px;
+    }
+    .killfeed-icon {
+      height: 18px;
+      max-width: 56px;
+      object-fit: contain;
+      filter: invert(82%) sepia(38%) saturate(550%) hue-rotate(358deg) brightness(102%);
+    }
+
+    /* Всемирный чат */
+    .world-chat-messages {
+      height: 260px;
+      overflow-y: auto;
+      background: #10130d;
+      border: 1px solid #3c4635;
+      border-radius: 4px;
+      padding: 8px;
+      margin-bottom: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .chat-msg {
+      background: #1c2117;
+      border: 1px solid #333c2c;
+      border-radius: 4px;
+      padding: 6px 8px;
+      font-size: 13px;
+    }
+    .chat-msg-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 3px;
+      font-size: 12px;
+    }
+    .chat-nick {
+      color: #e6d365;
+      font-weight: bold;
+    }
+    .chat-ttl {
+      color: #8ea07f;
+      font-size: 11px;
+      font-family: monospace;
+    }
+    .chat-media img,
+    .chat-media video {
+      max-width: 100%;
+      max-height: 210px;
+      border-radius: 4px;
+      margin-top: 5px;
+      display: block;
+    }
+    .chat-form-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .chat-error {
+      color: #ff6e6e;
+      font-size: 12px;
+      margin-top: 5px;
+      min-height: 16px;
+    }
+    .attached-badge {
+      font-size: 12px;
+      color: #9be077;
+      background: #1d2817;
+      border: 1px solid #446633;
+      padding: 3px 7px;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="panel">
+    <div class="top-controls">
+      <div>
+        <h1>CS 1.6 Auto-Battler</h1>
+        <div style="font-size: 12px; color: #9aa68e;">Дистанция: 500 м • Пленты A и B • USP и M4A1 только у CT, AK-47 только у T</div>
+      </div>
+      <div class="btn-group">
+        <label style="font-size: 13px;">Игроков в команде:
+          <select id="teamSizeSelect">
+            <option value="1">1 vs 1</option>
+            <option value="2">2 vs 2</option>
+            <option value="3" selected>3 vs 3</option>
+            <option value="4">4 vs 4</option>
+            <option value="5">5 vs 5</option>
+          </select>
+        </label>
+        <label style="font-size: 13px;">
+          <input type="checkbox" id="soundToggle" checked /> Звук
+        </label>
+        <button id="btnRandomize">🎲 Случайный закуп</button>
+        <button id="btnStart" class="btn-start">▶ НАЧАТЬ СИМУЛЯЦИЮ</button>
+        <button id="btnStop" class="btn-stop" disabled>⏹ СТОП</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Настройка экипировки команд -->
+  <div class="teams-grid" id="setupPanel">
+    <div class="panel team-ct">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <h2>Counter-Terrorists (CT)</h2>
+        <button onclick="equipAll('CT', 'm4a1')">Всем M4A1</button>
+      </div>
+      <div id="ctSetupList"></div>
+    </div>
+    <div class="panel team-t">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <h2>Terrorists (T)</h2>
+        <button onclick="equipAll('T', 'ak47')">Всем AK-47</button>
+      </div>
+      <div id="tSetupList"></div>
+    </div>
+  </div>
+
+  <!-- Арена: Плент A и Плент B -->
+  <div class="panel">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <h3>Ход боя (Дистанция до точки: 250 м от каждой базы, всего 500 м)</h3>
+      <div id="roundTimer" style="font-weight:bold; color:#e6d365;">Ожидание старта...</div>
+    </div>
+    <div class="battlefield-grid">
+      <div class="site-box">
+        <div class="site-header">
+          <span class="site-title">🎯 НАПРАВЛЕНИЕ: ПЛЕНТ A</span>
+          <span id="c4BadgeA" class="c4-badge" style="display:none;">💣 C4 УСТАНОВЛЕНА</span>
+        </div>
+        <div class="track" id="trackA">
+          <div class="track-center-line"></div>
+          <span class="track-label-left">CT База (0м)</span>
+          <span class="track-label-mid">ПЛЕНТ A (250м)</span>
+          <span class="track-label-right">T База (500м)</span>
+        </div>
+        <div class="site-roster">
+          <div id="rosterCTA"></div>
+          <div id="rosterTA"></div>
+        </div>
+      </div>
+
+      <div class="site-box">
+        <div class="site-header">
+          <span class="site-title">🎯 НАПРАВЛЕНИЕ: ПЛЕНТ B</span>
+          <span id="c4BadgeB" class="c4-badge" style="display:none;">💣 C4 УСТАНОВЛЕНА</span>
+        </div>
+        <div class="track" id="trackB">
+          <div class="track-center-line"></div>
+          <span class="track-label-left">CT База (0м)</span>
+          <span class="track-label-mid">ПЛЕНТ B (250м)</span>
+          <span class="track-label-right">T База (500м)</span>
+        </div>
+        <div class="site-roster">
+          <div id="rosterCTB"></div>
+          <div id="rosterTB"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Логи и Killfeed -->
+  <div class="logs-grid">
+    <div class="panel">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <h3>Подробный лог боя</h3>
+        <button onclick="document.getElementById('battleLog').innerHTML=''" style="padding:3px 8px; font-size:11px;">Очистить</button>
+      </div>
+      <div class="log-box" id="battleLog"></div>
+    </div>
+    <div class="panel">
+      <h3>Киллфид (Убийства)</h3>
+      <div class="log-box" id="killFeed"></div>
+    </div>
+  </div>
+
+  <!-- Всемирный чат -->
+  <div class="panel">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <h3>🌍 Всемирный чат (сообщения живут 3 минуты, GIF запрещены)</h3>
+      <span id="chatStatus" style="font-size:12px; color:#9aa68e;">Подключение...</span>
+    </div>
+
+    <div class="world-chat-messages" id="worldChatMessages"></div>
+
+    <form id="worldChatForm" class="chat-form-row">
+      <input type="text" id="chatNickInput" placeholder="Никнейм" maxlength="24" style="width:140px;" />
+      <input type="text" id="chatTextInput" placeholder="Написать сообщение или вставить ссылку на фото/видео..." maxlength="500" style="flex:1; min-width:200px;" />
+      <input type="file" id="chatFileInput" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/ogg" style="display:none;" />
+      <button type="button" id="btnPickMedia">📎 Фото / Видео</button>
+      <span id="attachedFileLabel" class="attached-badge" style="display:none;"></span>
+      <button type="submit">Отправить</button>
+    </form>
+    <div id="chatError" class="chat-error"></div>
+  </div>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+  const MODELS = {
+    CT: [
+      { name: "GIGN", icon: "Cs_1.6_select_icon_gign.webp" },
+      { name: "SAS", icon: "Cs_1.6_select_icon_sas.webp" },
+      { name: "GSG-9", icon: "Cs_1.6_select_icon_gsg9.webp" },
+      { name: "Seal Team 6", icon: "Cs_1.6_select_icon_urban.webp" },
+      { name: "GIGN #2", icon: "Cs_1.6_select_icon_gign.webp" }
+    ],
+    T: [
+      { name: "Phoenix", icon: "Cs_1.6_select_icon_terror.webp" },
+      { name: "Leet Krew", icon: "Cs_1.6_select_icon_leet.webp" },
+      { name: "Arctic", icon: "Cs_1.6_select_icon_arctic.webp" },
+      { name: "Guerilla", icon: "Cs_1.6_select_icon_guerilla.webp" },
+      { name: "Phoenix #2", icon: "Cs_1.6_select_icon_terror.webp" }
+    ]
+  };
+
+  // Оружие с жёсткой привязкой к команде:
+  // M4A1 -> только CT; AK-47 -> только T
+  const WEAPONS = {
+    none: { name: "Только пистолет / Нож", icon: null, damage: 0, range: 0, cooldown: 1100, acc: 0, side: "BOTH" },
+    m4a1: { name: "M4A1", icon: "Cs_1.6_select_icon_m4a1.webp", sounds: ["aug-1.mp3"], damage: 30, range: 340, cooldown: 500, acc: 0.68, side: "CT" },
+    ak47: { name: "AK-47", icon: "Cs_1.6_select_icon_ak47.webp", sounds: ["ak47-1.mp3", "ak47-2.mp3"], damage: 34, range: 340, cooldown: 550, acc: 0.62, side: "T" },
+    awp: { name: "AWP", icon: "Cs_1.6_select_icon_awp.webp", sounds: ["awp1.mp3"], damage: 115, range: 500, cooldown: 1700, acc: 0.76, side: "BOTH" },
+    scout: { name: "Scout", icon: "Cs_1.6_select_icon_scout.webp", sounds: ["scout_fire-1.mp3"], damage: 68, range: 470, cooldown: 1300, acc: 0.74, side: "BOTH" },
+    aug: { name: "AUG", icon: "Cs_1.6_select_icon_aug.webp", sounds: ["aug-1.mp3"], damage: 31, range: 360, cooldown: 520, acc: 0.70, side: "BOTH" },
+    sg552: { name: "SG 552", icon: "Cs_1.6_select_icon_sg552.webp", sounds: ["aug-1.mp3"], damage: 32, range: 360, cooldown: 530, acc: 0.69, side: "BOTH" },
+    famas: { name: "FAMAS", icon: "Cs_1.6_select_icon_famas.webp", sounds: ["aug-1.mp3"], damage: 28, range: 310, cooldown: 500, acc: 0.66, side: "BOTH" },
+    galil: { name: "Galil", icon: "Cs_1.6_select_icon_galil.webp", sounds: ["ak47-1.mp3"], damage: 29, range: 310, cooldown: 520, acc: 0.64, side: "BOTH" },
+    sg550: { name: "SG 550", icon: "Cs_1.6_select_icon_sg550.webp", sounds: ["scout_fire-1.mp3"], damage: 60, range: 460, cooldown: 850, acc: 0.72, side: "BOTH" },
+    g3sg1: { name: "G3SG/1", icon: "Cs_1.6_select_icon_g3sg1.webp", sounds: ["scout_fire-1.mp3"], damage: 64, range: 460, cooldown: 850, acc: 0.71, side: "BOTH" },
+    m249: { name: "M249", icon: "Cs_1.6_select_icon_m249.webp", sounds: ["ak47-2.mp3"], damage: 30, range: 290, cooldown: 450, acc: 0.56, side: "BOTH" },
+    mp5: { name: "MP5", icon: "Cs_1.6_select_icon_mp5.webp", sounds: ["tmp-1.mp3"], damage: 22, range: 210, cooldown: 420, acc: 0.67, side: "BOTH" },
+    p90: { name: "P90", icon: "Cs_1.6_select_icon_p90.webp", sounds: ["tmp-1.mp3"], damage: 21, range: 200, cooldown: 390, acc: 0.65, side: "BOTH" },
+    ump45: { name: "UMP-45", icon: "Cs_1.6_select_icon_ump45.webp", sounds: ["tmp-1.mp3"], damage: 27, range: 210, cooldown: 480, acc: 0.63, side: "BOTH" },
+    tmp: { name: "TMP", icon: "Cs_1.6_select_icon_tmp.webp", sounds: ["tmp-1.mp3"], damage: 19, range: 185, cooldown: 380, acc: 0.62, side: "BOTH" },
+    mac10: { name: "MAC-10", icon: "Cs_1.6_select_icon_mac10.webp", sounds: ["tmp-1.mp3"], damage: 24, range: 185, cooldown: 400, acc: 0.58, side: "BOTH" },
+    xm1014: { name: "XM1014", icon: "Cs_1.6_select_icon_xm1014.webp", sounds: ["deagle-1.mp3"], damage: 58, range: 120, cooldown: 750, acc: 0.63, side: "BOTH" },
+    m3: { name: "M3 Дробовик", icon: "Cs_1.6_select_icon_m3.webp", sounds: ["deagle-1.mp3"], damage: 80, range: 110, cooldown: 1050, acc: 0.61, side: "BOTH" }
+  };
+
+  // Пистолеты: USP (обычный и с глушителем) -> только CT
+  const PISTOLS = {
+    usp_silencer: { name: "USP (Глушитель)", icon: "usp_sliencer.png", sounds: ["usp_silencer_on.mp3"], damage: 26, range: 220, cooldown: 580, acc: 0.69, side: "CT" },
+    usp: { name: "USP", icon: "usp.png", sounds: ["usp_silencer_off.mp3"], damage: 26, range: 220, cooldown: 580, acc: 0.67, side: "CT" },
+    glock18: { name: "Glock-18", icon: "Cs_1.6_select_icon_glock18.webp", sounds: ["tmp-1.mp3"], damage: 22, range: 200, cooldown: 530, acc: 0.63, side: "BOTH" },
+    deagle: { name: "Desert Eagle", icon: "Cs_1.6_select_icon_deserteagle.webp", sounds: ["deagle-1.mp3"], damage: 52, range: 280, cooldown: 780, acc: 0.65, side: "BOTH" },
+    p228: { name: "P228", icon: "Cs_1.6_select_icon_p228.webp", sounds: ["deagle-1.mp3"], damage: 28, range: 210, cooldown: 560, acc: 0.66, side: "BOTH" },
+    fiveseven: { name: "Five-SeveN", icon: "Cs_1.6_select_icon_fiveseven.webp", sounds: ["usp_silencer_off.mp3"], damage: 25, range: 220, cooldown: 540, acc: 0.68, side: "BOTH" },
+    elites: { name: "Dual Elites", icon: "Cs_1.6_select_icon_elites.webp", sounds: ["deagle-1.mp3"], damage: 25, range: 210, cooldown: 500, acc: 0.62, side: "BOTH" }
+  };
+
+  function isAllowedForTeam(item, team) {
+    return item.side === "BOTH" || item.side === team;
+  }
+
+  function getAvailableWeapons(team) {
+    return Object.fromEntries(
+      Object.entries(WEAPONS).filter(([, w]) => isAllowedForTeam(w, team))
+    );
+  }
+
+  function getAvailablePistols(team) {
+    return Object.fromEntries(
+      Object.entries(PISTOLS).filter(([, p]) => isAllowedForTeam(p, team))
+    );
+  }
+
+  const GEAR = {
+    none: { name: "Без брони", icon: null, armor: 0, shield: false },
+    kevlar: { name: "Кевлар", icon: "Cs_1.6_select_icon_kevlar.webp", armor: 50, shield: false },
+    helmet: { name: "Кевлар + Шлем", icon: "Cs_1.6_select_icon_kevlar_helmet.webp", armor: 100, shield: false },
+    shield: { name: "Тактический щит", icon: "Cs_1.6_select_icon_shield.webp", armor: 120, shield: true }
+  };
+
+  const OBSTACLES = [
+    { id: "box_ct_far", name: "Баррикада у базы CT", pos: 95, coverChance: 0.25 },
+    { id: "box_ct_mid", name: "Ящики на подходе CT", pos: 185, coverChance: 0.30 },
+    { id: "box_site", name: "Укрытие у плента", pos: 250, coverChance: 0.20 },
+    { id: "box_t_mid", name: "Ящики на подходе T", pos: 315, coverChance: 0.30 },
+    { id: "box_t_far", name: "Баррикада у базы T", pos: 405, coverChance: 0.25 }
+  ];
+
+  const MOVE_SPEED_MPS = 16;
+  const TICK_MS = 200;
+
+  let botsConfig = { CT: [], T: [] };
+  let simInterval = null;
+  let scheduledTimeouts = [];
+  let simRunning = false;
+  let simTime = 0;
+  let activeBots = [];
+  let sitesState = {};
+  let lastCoverLogTime = 0;
+
+  function playSound(file) {
+    if (!document.getElementById("soundToggle").checked || !file) return;
+    try {
+      const audio = new Audio(file);
+      audio.volume = 0.55;
+      audio.play().catch(() => {});
+    } catch (e) {}
+  }
+
+  function addTimeout(fn, delay) {
+    const id = setTimeout(() => {
+      if (simRunning) fn();
+    }, delay);
+    scheduledTimeouts.push(id);
+    return id;
+  }
+
+  function clearAllTimers() {
+    if (simInterval) clearInterval(simInterval);
+    simInterval = null;
+    scheduledTimeouts.forEach(id => clearTimeout(id));
+    scheduledTimeouts = [];
+  }
+
+  function renderObstaclesOnTracks() {
+    ["A", "B"].forEach(site => {
+      const track = document.getElementById(`track${site}`);
+      track.querySelectorAll(".obstacle-box").forEach(el => el.remove());
+      OBSTACLES.forEach(obs => {
+        const pct = (obs.pos / 500) * 100;
+        const box = document.createElement("div");
+        box.className = "obstacle-box";
+        box.style.left = `${pct}%`;
+        box.title = `${obs.name} (${obs.pos}м)`;
+        track.appendChild(box);
+      });
+    });
+  }
+
+  function initSetup() {
+    const count = parseInt(document.getElementById("teamSizeSelect").value, 10);
+    ["CT", "T"].forEach(team => {
+      botsConfig[team] = [];
+      for (let i = 0; i < count; i++) {
+        const model = MODELS[team][i % MODELS[team].length];
+        botsConfig[team].push({
+          id: `${team}_${i}`,
+          team,
+          name: `${team === "CT" ? "CT" : "T"} | ${model.name}`,
+          icon: model.icon,
+          primary: team === "CT" ? "m4a1" : "ak47",
+          pistol: team === "CT" ? "usp_silencer" : "glock18",
+          gear: "helmet",
+          hasHE: true
+        });
+      }
+    });
+    renderSetup();
+  }
+
+  function renderSetup() {
+    ["CT", "T"].forEach(team => {
+      const container = document.getElementById(team === "CT" ? "ctSetupList" : "tSetupList");
+      container.innerHTML = "";
+      const availWeapons = getAvailableWeapons(team);
+      const availPistols = getAvailablePistols(team);
+
+      botsConfig[team].forEach((bot, idx) => {
+        if (!availWeapons[bot.primary]) {
+          bot.primary = team === "CT" ? "m4a1" : "ak47";
+        }
+        if (!availPistols[bot.pistol]) {
+          bot.pistol = team === "CT" ? "usp_silencer" : "glock18";
+        }
+
+        const primaryOpts = Object.entries(availWeapons)
+          .map(([k, v]) => `<option value="${k}" ${bot.primary === k ? "selected" : ""}>${v.name}</option>`).join("");
+        const pistolOpts = Object.entries(availPistols)
+          .map(([k, v]) => `<option value="${k}" ${bot.pistol === k ? "selected" : ""}>${v.name}</option>`).join("");
+        const gearOpts = Object.entries(GEAR)
+          .map(([k, v]) => `<option value="${k}" ${bot.gear === k ? "selected" : ""}>${v.name}</option>`).join("");
+
+        const card = document.createElement("div");
+        card.className = "bot-card";
+        card.innerHTML = `
+          <img src="${bot.icon}" class="bot-avatar" alt="${bot.name}" />
+          <div>
+            <div class="bot-header">
+              <span>${bot.name}</span>
+              <label style="font-size:12px; font-weight:normal; cursor:pointer;">
+                <input type="checkbox" ${bot.hasHE ? "checked" : ""} onchange="updateBot('${team}', ${idx}, 'hasHE', this.checked)" />
+                HE Граната
+              </label>
+            </div>
+            <div class="bot-selectors">
+              <select onchange="updateBot('${team}', ${idx}, 'primary', this.value)">${primaryOpts}</select>
+              <select onchange="updateBot('${team}', ${idx}, 'pistol', this.value)">${pistolOpts}</select>
+              <select onchange="updateBot('${team}', ${idx}, 'gear', this.value)">${gearOpts}</select>
+              <select onchange="updateBot('${team}', ${idx}, 'forcedSite', this.value)">
+                <option value="AUTO" ${!bot.forcedSite || bot.forcedSite === "AUTO" ? "selected" : ""}>Направление: Авто (A/B)</option>
+                <option value="A" ${bot.forcedSite === "A" ? "selected" : ""}>Идти на Плент A</option>
+                <option value="B" ${bot.forcedSite === "B" ? "selected" : ""}>Идти на Плент B</option>
+              </select>
+            </div>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    });
+  }
+
+  function updateBot(team, idx, field, val) {
+    if (field === "primary" && WEAPONS[val] && !isAllowedForTeam(WEAPONS[val], team)) return;
+    if (field === "pistol" && PISTOLS[val] && !isAllowedForTeam(PISTOLS[val], team)) return;
+    botsConfig[team][idx][field] = val;
+  }
+
+  function equipAll(team, weaponKey) {
+    if (!WEAPONS[weaponKey] || !isAllowedForTeam(WEAPONS[weaponKey], team)) return;
+    botsConfig[team].forEach(b => b.primary = weaponKey);
+    renderSetup();
+  }
+
+  document.getElementById("btnRandomize").addEventListener("click", () => {
+    const gKeys = Object.keys(GEAR);
+    ["CT", "T"].forEach(team => {
+      const wKeys = Object.keys(getAvailableWeapons(team)).filter(k => k !== "none");
+      const pKeys = Object.keys(getAvailablePistols(team));
+      botsConfig[team].forEach(b => {
+        b.primary = wKeys[Math.floor(Math.random() * wKeys.length)];
+        b.pistol = pKeys[Math.floor(Math.random() * pKeys.length)];
+        b.gear = gKeys[Math.floor(Math.random() * gKeys.length)];
+        b.hasHE = Math.random() > 0.35;
+      });
+    });
+    renderSetup();
+  });
+
+  document.getElementById("teamSizeSelect").addEventListener("change", initSetup);
+
+  function logEvent(site, htmlText) {
+    const box = document.getElementById("battleLog");
+    const sec = (simTime / 1000).toFixed(1);
+    const row = document.createElement("div");
+    row.className = "log-entry";
+    const siteTag = site ? `<span class="log-site">Плент ${site}</span>` : "";
+    row.innerHTML = `<span class="log-time">[${sec}s]</span> ${siteTag} <span>${htmlText}</span>`;
+    box.appendChild(row);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function addKillFeed(killer, victim, weaponIcon, weaponName) {
+    const kf = document.getElementById("killFeed");
+    const row = document.createElement("div");
+    row.className = "killfeed-entry";
+    const kClass = killer.team === "CT" ? "ct-name" : "t-name";
+    const vClass = victim.team === "CT" ? "ct-name" : "t-name";
+    const iconHtml = weaponIcon
+      ? `<img src="${weaponIcon}" class="killfeed-icon" title="${weaponName}" />`
+      : `<span style="color:#c4b550; font-size:11px;">[${weaponName}]</span>`;
+
+    row.innerHTML = `
+      <span class="${kClass}">${killer.name}</span>
+      ${iconHtml}
+      <span class="${vClass}">${victim.name}</span>
+    `;
+    kf.appendChild(row);
+    kf.scrollTop = kf.scrollHeight;
+  }
+
+  function formatName(bot) {
+    return `<span class="${bot.team === "CT" ? "ct-name" : "t-name"}">${bot.name}</span>`;
+  }
+
+  function getObstacleBetween(posA, posB) {
+    const minP = Math.min(posA, posB);
+    const maxP = Math.max(posA, posB);
+    return OBSTACLES.find(obs => obs.pos > minP + 8 && obs.pos < maxP - 8) || null;
+  }
+
+  function startSimulation() {
+    clearAllTimers();
+    document.getElementById("battleLog").innerHTML = "";
+    document.getElementById("killFeed").innerHTML = "";
+    document.getElementById("c4BadgeA").style.display = "none";
+    document.getElementById("c4BadgeB").style.display = "none";
+
+    simRunning = true;
+    simTime = 0;
+    lastCoverLogTime = -9999;
+    document.getElementById("btnStart").disabled = true;
+    document.getElementById("btnStop").disabled = false;
+
+    sitesState = {
+      A: { c4Planted: false, c4Planting: false, c4Defusing: false, c4Timer: 35 },
+      B: { c4Planted: false, c4Planting: false, c4Defusing: false, c4Timer: 35 }
+    };
+
+    activeBots = [];
+    ["CT", "T"].forEach(team => {
+      const availWeapons = getAvailableWeapons(team);
+      const availPistols = getAvailablePistols(team);
+
+      botsConfig[team].forEach((cfg, idx) => {
+        let site = cfg.forcedSite;
+        if (!site || site === "AUTO") {
+          site = Math.random() < 0.5 ? "A" : "B";
+        }
+        const safePrimary = availWeapons[cfg.primary] ? cfg.primary : (team === "CT" ? "m4a1" : "ak47");
+        const safePistol = availPistols[cfg.pistol] ? cfg.pistol : (team === "CT" ? "usp_silencer" : "glock18");
+        const gearObj = GEAR[cfg.gear];
+
+        activeBots.push({
+          ...cfg,
+          primary: safePrimary,
+          pistol: safePistol,
+          hp: 100,
+          armor: gearObj.armor,
+          hasShield: gearObj.shield,
+          site,
+          pos: team === "CT" ? 0 : 500,
+          alive: true,
+          lastShotTime: -9999,
+          heUsed: !cfg.hasHE,
+          hasC4: false,
+          laneOffset: (idx % 3) * 26 + 18
+        });
+      });
+    });
+
+    const tBots = activeBots.filter(b => b.team === "T");
+    if (tBots.length > 0) {
+      const carrier = tBots[Math.floor(Math.random() * tBots.length)];
+      carrier.hasC4 = true;
+    }
+
+    logEvent(null, `<b>Раунд начался!</b> Дистанция: <b>500 м</b> (пленты A и B на 250 м), скорость бега — <b>${MOVE_SPEED_MPS} м/с</b>.`);
+
+    activeBots.forEach(bot => {
+      const c4Note = bot.hasC4 ? ` <b>[Несёт C4 💣]</b>` : "";
+      logEvent(bot.site, `${formatName(bot)} выдвинулся на направление <b>${bot.site}</b>.${c4Note}`);
+    });
+
+    renderBattlefield();
+    simInterval = setInterval(simulationTick, TICK_MS);
+  }
+
+  function stopSimulation(reasonText) {
+    simRunning = false;
+    clearAllTimers();
+    document.getElementById("btnStart").disabled = false;
+    document.getElementById("btnStop").disabled = true;
+    if (reasonText) {
+      document.getElementById("roundTimer").textContent = reasonText;
+    }
+  }
+
+  function getActiveWeapon(bot) {
+    if (bot.primary && bot.primary !== "none" && WEAPONS[bot.primary] && isAllowedForTeam(WEAPONS[bot.primary], bot.team)) {
+      return WEAPONS[bot.primary];
+    }
+    if (PISTOLS[bot.pistol] && isAllowedForTeam(PISTOLS[bot.pistol], bot.team)) {
+      return PISTOLS[bot.pistol];
+    }
+    return bot.team === "CT" ? PISTOLS.usp : PISTOLS.glock18;
+  }
+
+  function throwHEGrenade(thrower) {
+    thrower.heUsed = true;
+    const targetSite = thrower.site;
+    const heIcon = `<img src="Cs_1.6_select_icon_hegrenade.webp" class="weapon-mini-icon" />`;
+
+    playSound("fire_in_the_hole.mp3");
+    logEvent(targetSite, `${formatName(thrower)} кидает осколочную гранату ${heIcon} (<i>"Fire in the hole!"</i>)...`);
+
+    addTimeout(() => {
+      playSound("he_explosion.mp3");
+      const enemies = activeBots.filter(b => b.alive && b.team !== thrower.team && b.site === targetSite);
+
+      const hitChance = 0.55;
+      if (enemies.length === 0 || Math.random() > hitChance) {
+        logEvent(targetSite, `💥 Граната ${heIcon} от ${formatName(thrower)} взорвалась, но <b>не задела никого</b> (промах или укрытие)!`);
+        return;
+      }
+
+      const primaryTarget = enemies[Math.floor(Math.random() * enemies.length)];
+      const dmg = Math.floor(40 + Math.random() * 45);
+      logEvent(targetSite, `💥 Взрыв гранаты ${heIcon} от ${formatName(thrower)} накрывает ${formatName(primaryTarget)} на <b>-${dmg} HP</b>!`);
+      applyDamage(thrower, primaryTarget, dmg, "Cs_1.6_select_icon_hegrenade.webp", "HE Граната");
+    }, 1000);
+  }
+
+  function startPlantingC4(carrier) {
+    const site = carrier.site;
+    const st = sitesState[site];
+    if (st.c4Planting || st.c4Planted) return;
+
+    st.c4Planting = true;
+    logEvent(site, `💣 ${formatName(carrier)} начинает установку <b>C4</b> на пленте <b>${site}</b> (ввод кода 1.0 сек)...`);
+
+    for (let i = 0; i < 5; i++) {
+      addTimeout(() => {
+        if (!carrier.alive || st.c4Planted) return;
+        playSound("c4_beep1.mp3");
+      }, i * 200);
+    }
+
+    addTimeout(() => {
+      if (!carrier.alive) {
+        st.c4Planting = false;
+        logEvent(site, `❌ ${formatName(carrier)} был убит во время установки C4!`);
+        return;
+      }
+      st.c4Planting = false;
+      st.c4Planted = true;
+      st.c4Timer = 30;
+      playSound("bombpl.mp3");
+      document.getElementById(`c4Badge${site}`).style.display = "inline-block";
+      logEvent(site, `🚨 <b>Бомба установлена на пленте ${site}!</b> ("The bomb has been planted!")`);
+    }, 1000);
+  }
+
+  function startDefusingC4(defuser) {
+    const site = defuser.site;
+    const st = sitesState[site];
+    if (!st.c4Planted || st.c4Defusing) return;
+
+    st.c4Defusing = true;
+    playSound("c4_disarm.mp3");
+    logEvent(site, `🔧 ${formatName(defuser)} начал разминирование <b>C4</b> на пленте <b>${site}</b>...`);
+
+    addTimeout(() => {
+      if (!defuser.alive || !st.c4Planted) {
+        st.c4Defusing = false;
+        return;
+      }
+      st.c4Planted = false;
+      st.c4Defusing = false;
+      document.getElementById(`c4Badge${site}`).style.display = "none";
+      playSound("bombdef.mp3");
+      playSound("ctwin.mp3");
+      logEvent(site, `✅ ${formatName(defuser)} разминировал бомбу! <b>Победа Counter-Terrorists!</b>`);
+      stopSimulation("Победа CT (Бомба обезврежена)");
+    }, 2400);
+  }
+
+  function applyDamage(attacker, target, rawDamage, weaponIcon, weaponName) {
+    if (!target.alive) return;
+
+    let dmg = rawDamage;
+    if (target.hasShield && Math.random() < 0.35 && weaponName !== "HE Граната") {
+      playSound("ric_conc-1.mp3");
+      logEvent(target.site, `🛡️ Пуля от ${formatName(attacker)} срикошетила об щит ${formatName(target)}!`);
+      return;
+    }
+    if (target.armor > 0) {
+      const absorbed = Math.min(target.armor, Math.floor(dmg * 0.35));
+      target.armor -= absorbed;
+      dmg -= Math.floor(absorbed * 0.6);
+    }
+
+    target.hp -= Math.max(1, dmg);
+
+    if (target.hp <= 0) {
+      target.hp = 0;
+      target.alive = false;
+      const dieSound = Math.random() < 0.5 ? "die1.mp3" : "die2.mp3";
+      playSound(dieSound);
+
+      const iconHtml = weaponIcon
+        ? `<img src="${weaponIcon}" class="weapon-mini-icon" />`
+        : `<b>[${weaponName}]</b>`;
+
+      logEvent(target.site, `💀 ${formatName(attacker)} убил ${formatName(target)} из ${iconHtml} (${weaponName})!`);
+      addKillFeed(attacker, target, weaponIcon, weaponName);
+    }
+  }
+
+  function simulationTick() {
+    if (!simRunning) return;
+    simTime += TICK_MS;
+    const sec = (simTime / 1000).toFixed(1);
+    document.getElementById("roundTimer").textContent = `Время боя: ${sec} сек`;
+
+    ["A", "B"].forEach(site => {
+      const st = sitesState[site];
+      if (st.c4Planted) {
+        st.c4Timer -= TICK_MS / 1000;
+        document.getElementById(`c4Badge${site}`).textContent = `💣 C4: ${Math.max(0, st.c4Timer).toFixed(1)}с`;
+        if (st.c4Timer <= 0) {
+          playSound("he_explosion.mp3");
+          playSound("terwin.mp3");
+          logEvent(site, `💥 <b>ВЗРЫВ C4 НА ПЛЕНТЕ ${site}! Победа Terrorists!</b>`);
+          renderBattlefield();
+          stopSimulation("Победа T (Взрыв C4)");
+        }
+      }
+    });
+    if (!simRunning) return;
+
+    const step = MOVE_SPEED_MPS * (TICK_MS / 1000);
+
+    activeBots.forEach(bot => {
+      if (!bot.alive) return;
+
+      const enemiesOnSite = activeBots.filter(b => b.alive && b.team !== bot.team && b.site === bot.site);
+      const otherSite = bot.site === "A" ? "B" : "A";
+      const enemiesOnOtherSite = activeBots.filter(b => b.alive && b.team !== bot.team && b.site === otherSite);
+
+      if (enemiesOnSite.length === 0 && enemiesOnOtherSite.length > 0 && !sitesState[bot.site].c4Planting && !sitesState[bot.site].c4Defusing) {
+        if (!(bot.hasC4 && Math.abs(bot.pos - 250) <= 12 && !sitesState[bot.site].c4Planted)) {
+          bot.site = otherSite;
+          logEvent(bot.site, `🔄 ${formatName(bot)} перетягивается на <b>Плент ${bot.site}</b>.`);
+        }
+      }
+
+      if (bot.team === "CT") {
+        const maxAdvance = enemiesOnSite.length > 0 ? Math.min(...enemiesOnSite.map(e => e.pos)) - 22 : 250;
+        if (bot.pos < maxAdvance) {
+          bot.pos = Math.min(maxAdvance, bot.pos + step);
+        }
+      } else {
+        const minAdvance = enemiesOnSite.length > 0 ? Math.max(...enemiesOnSite.map(e => e.pos)) + 22 : 250;
+        if (bot.pos > minAdvance) {
+          bot.pos = Math.max(minAdvance, bot.pos - step);
+        }
+      }
+
+      if (bot.team === "T" && bot.hasC4 && Math.abs(bot.pos - 250) <= 10 && enemiesOnSite.length === 0) {
+        startPlantingC4(bot);
+      }
+      if (bot.team === "CT" && sitesState[bot.site].c4Planted && Math.abs(bot.pos - 250) <= 12 && enemiesOnSite.length === 0) {
+        startDefusingC4(bot);
+      }
+
+      if (enemiesOnSite.length > 0) {
+        enemiesOnSite.sort((a, b) => Math.abs(a.pos - bot.pos) - Math.abs(b.pos - bot.pos));
+        const target = enemiesOnSite[0];
+        const dist = Math.abs(target.pos - bot.pos);
+
+        if (!bot.heUsed && dist <= 220 && Math.random() < 0.16) {
+          throwHEGrenade(bot);
+          return;
+        }
+
+        const weapon = getActiveWeapon(bot);
+        if (dist <= weapon.range && (simTime - bot.lastShotTime) >= weapon.cooldown) {
+          bot.lastShotTime = simTime;
+          const snd = weapon.sounds[Math.floor(Math.random() * weapon.sounds.length)];
+          playSound(snd);
+
+          const obstacle = getObstacleBetween(bot.pos, target.pos);
+          if (obstacle && Math.random() < obstacle.coverChance) {
+            playSound("ric_conc-1.mp3");
+            if (simTime - lastCoverLogTime >= 1200) {
+              lastCoverLogTime = simTime;
+              logEvent(bot.site, `📦 Пуля от ${formatName(bot)} попала в укрытие (<i>${obstacle.name}</i>)!`);
+            }
+            return;
+          }
+
+          const distPenalty = (dist / 500) * 0.25;
+          const hitProb = Math.max(0.16, weapon.acc - distPenalty);
+
+          if (Math.random() <= hitProb) {
+            const dmg = Math.round(weapon.damage * (0.85 + Math.random() * 0.3));
+            applyDamage(bot, target, dmg, weapon.icon, weapon.name);
+          }
+        }
+      }
+    });
+
+    renderBattlefield();
+    checkWinCondition();
+  }
+
+  function checkWinCondition() {
+    if (!simRunning) return;
+    const aliveCT = activeBots.filter(b => b.alive && b.team === "CT").length;
+    const aliveT = activeBots.filter(b => b.alive && b.team === "T").length;
+    const anyC4Planted = sitesState.A.c4Planted || sitesState.B.c4Planted;
+
+    if (aliveCT === 0 && aliveT === 0) {
+      logEvent(null, `🤝 <b>Ничья!</b> Обе команды полностью уничтожены.`);
+      stopSimulation("Ничья");
+    } else if (aliveCT === 0) {
+      playSound("terwin.mp3");
+      logEvent(null, `🏆 <b>Все Counter-Terrorists уничтожены! Победа Terrorists!</b>`);
+      stopSimulation("Победа Terrorists");
+    } else if (aliveT === 0 && !anyC4Planted) {
+      playSound("ctwin.mp3");
+      logEvent(null, `🏆 <b>Все Terrorists уничтожены! Победа Counter-Terrorists!</b>`);
+      stopSimulation("Победа Counter-Terrorists");
+    } else if (aliveT === 0 && anyC4Planted) {
+      const plantedSite = sitesState.A.c4Planted ? "A" : "B";
+      activeBots.filter(b => b.alive && b.team === "CT").forEach(ct => {
+        if (ct.site !== plantedSite) {
+          ct.site = plantedSite;
+          logEvent(plantedSite, `⚡ ${formatName(ct)} бежит на <b>Плент ${plantedSite}</b> разминировать бомбу!`);
+        }
+      });
+    }
+  }
+
+  function renderBattlefield() {
+    ["A", "B"].forEach(site => {
+      const track = document.getElementById(`track${site}`);
+      track.querySelectorAll(".unit-marker").forEach(el => el.remove());
+
+      const rosterCT = document.getElementById(`rosterCT${site}`);
+      const rosterT = document.getElementById(`rosterT${site}`);
+      rosterCT.innerHTML = "";
+      rosterT.innerHTML = "";
+
+      const siteBots = activeBots.filter(b => b.site === site);
+      siteBots.forEach(bot => {
+        const pct = Math.max(5, Math.min(95, (bot.pos / 500) * 100));
+        const marker = document.createElement("div");
+        marker.className = `unit-marker ${bot.alive ? "" : "dead"}`;
+        marker.style.left = `${pct}%`;
+        marker.style.top = `${bot.laneOffset}px`;
+        marker.innerHTML = `
+          <img src="${bot.icon}" title="${bot.name} (${Math.round(bot.pos)}м)" />
+          <div class="unit-hp-mini"><div style="width:${bot.hp}%; background:${bot.team === 'CT' ? '#5b9aff' : '#ff6257'}"></div></div>
+        `;
+        track.appendChild(marker);
+
+        const wep = getActiveWeapon(bot);
+        const row = document.createElement("div");
+        row.className = `roster-row ${bot.team === "CT" ? "ct" : "t"} ${bot.alive ? "" : "dead"}`;
+        row.innerHTML = `
+          <span>
+            ${bot.name} ${bot.hasC4 && !sitesState[site].c4Planted ? "💣" : ""}
+            <span style="color:#9aa68e;">(${Math.round(bot.pos)}м)</span>
+          </span>
+          <span>
+            ${wep.icon ? `<img src="${wep.icon}" class="weapon-mini-icon" />` : ""}
+            <b>${bot.hp} HP</b>
+          </span>
+        `;
+        if (bot.team === "CT") rosterCT.appendChild(row);
+        else rosterT.appendChild(row);
+      });
+    });
+  }
+
+  // --- ВСЕМИРНЫЙ ЧАТ (TTL = 3 минуты, без GIF) ---
+  const CHAT_TTL_MS = 3 * 60 * 1000;
+  const socket = typeof io === "function" ? io() : null;
+  const chatMessagesEl = document.getElementById("worldChatMessages");
+  const chatStatusEl = document.getElementById("chatStatus");
+  const chatErrorEl = document.getElementById("chatError");
+  const chatFormEl = document.getElementById("worldChatForm");
+  const chatNickEl = document.getElementById("chatNickInput");
+  const chatTextEl = document.getElementById("chatTextInput");
+  const chatFileEl = document.getElementById("chatFileInput");
+  const btnPickMediaEl = document.getElementById("btnPickMedia");
+  const attachedBadgeEl = document.getElementById("attachedFileLabel");
+
+  let pendingMedia = null;
+  const renderedChatMap = new Map();
+
+  function setChatError(msg) {
+    chatErrorEl.textContent = msg || "";
+  }
+
+  function isGifFileOrUrl(file, text) {
+    if (file) {
+      const t = (file.type || "").toLowerCase();
+      const n = (file.name || "").toLowerCase();
+      if (t === "image/gif" || n.endsWith(".gif")) return true;
+    }
+    if (text && /\.gif(\?|#|$)/i.test(text.trim())) return true;
+    return false;
+  }
+
+  function extractMediaFromUrl(text) {
+    if (!text) return null;
+    const match = text.match(/https?:\/\/[^\s]+/i);
+    if (!match) return null;
+    const url = match[0];
+    if (/\.gif(\?|#|$)/i.test(url)) return { blockedGif: true };
+    if (/\.(jpg|jpeg|png|webp)(\?|#|$)/i.test(url)) {
+      return { kind: "image", url, name: "image" };
+    }
+    if (/\.(mp4|webm|ogg|mov)(\?|#|$)/i.test(url)) {
+      return { kind: "video", url, name: "video" };
+    }
+    return null;
+  }
+
+  btnPickMediaEl.addEventListener("click", () => chatFileEl.click());
+
+  chatFileEl.addEventListener("change", () => {
+    setChatError("");
+    const file = chatFileEl.files[0];
+    if (!file) {
+      pendingMedia = null;
+      attachedBadgeEl.style.display = "none";
+      return;
+    }
+    if (isGifFileOrUrl(file, "")) {
+      chatFileEl.value = "";
+      pendingMedia = null;
+      attachedBadgeEl.style.display = "none";
+      setChatError("GIF-файлы запрещены!");
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      chatFileEl.value = "";
+      pendingMedia = null;
+      attachedBadgeEl.style.display = "none";
+      setChatError("Файл слишком большой (максимум 8 МБ).");
+      return;
+    }
+    const isImg = file.type.startsWith("image/");
+    const isVid = file.type.startsWith("video/");
+    if (!isImg && !isVid) {
+      chatFileEl.value = "";
+      pendingMedia = null;
+      attachedBadgeEl.style.display = "none";
+      setChatError("Можно прикреплять только картинки или видео (не GIF).");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      pendingMedia = {
+        kind: isVid ? "video" : "image",
+        mime: file.type,
+        name: file.name,
+        dataUrl: reader.result
+      };
+      attachedBadgeEl.textContent = `${isVid ? "🎬" : "🖼"} ${file.name} (✕)`;
+      attachedBadgeEl.style.display = "inline-block";
+    };
+    reader.readAsDataURL(file);
+  });
+
+  attachedBadgeEl.addEventListener("click", () => {
+    pendingMedia = null;
+    chatFileEl.value = "";
+    attachedBadgeEl.style.display = "none";
+  });
+
+  function renderChatMessage(msg) {
+    if (!msg || !msg.id) return;
+    const age = Date.now() - msg.createdAt;
+    if (age >= CHAT_TTL_MS) return;
+    if (renderedChatMap.has(msg.id)) return;
+
+    const card = document.createElement("div");
+    card.className = "chat-msg";
+    card.dataset.msgId = msg.id;
+
+    const head = document.createElement("div");
+    head.className = "chat-msg-head";
+
+    const nickSpan = document.createElement("span");
+    nickSpan.className = "chat-nick";
+    nickSpan.textContent = msg.nick || "Игрок";
+
+    const ttlSpan = document.createElement("span");
+    ttlSpan.className = "chat-ttl";
+
+    head.appendChild(nickSpan);
+    head.appendChild(ttlSpan);
+    card.appendChild(head);
+
+    if (msg.text) {
+      const textDiv = document.createElement("div");
+      textDiv.textContent = msg.text;
+      card.appendChild(textDiv);
+    }
+
+    if (msg.media) {
+      const src = msg.media.dataUrl || msg.media.url;
+      if (src && !src.includes("image/gif") && !/\.gif(\?|#|$)/i.test(src)) {
+        const mediaWrap = document.createElement("div");
+        mediaWrap.className = "chat-media";
+        if (msg.media.kind === "video") {
+          const vid = document.createElement("video");
+          vid.src = src;
+          vid.controls = true;
+          vid.playsInline = true;
+          mediaWrap.appendChild(vid);
+        } else {
+          const img = document.createElement("img");
+          img.src = src;
+          img.alt = msg.media.name || "image";
+          mediaWrap.appendChild(img);
+        }
+        card.appendChild(mediaWrap);
+      }
+    }
+
+    chatMessagesEl.appendChild(card);
+    chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
+    renderedChatMap.set(msg.id, { el: card, ttlEl: ttlSpan, createdAt: msg.createdAt });
+  }
+
+  // Каждую секунду обновляем оставшееся время и удаляем сообщения старше 3 минут
+  setInterval(() => {
+    const now = Date.now();
+    for (const [id, item] of renderedChatMap.entries()) {
+      const leftMs = CHAT_TTL_MS - (now - item.createdAt);
+      if (leftMs <= 0) {
+        item.el.remove();
+        renderedChatMap.delete(id);
+      } else {
+        const totalSec = Math.ceil(leftMs / 1000);
+        const mins = Math.floor(totalSec / 60);
+        const secs = String(totalSec % 60).padStart(2, "0");
+        item.ttlEl.textContent = `исчезнет через ${mins}:${secs}`;
+      }
+    }
+  }, 1000);
+
+  if (socket) {
+    socket.on("connect", () => {
+      chatStatusEl.textContent = "Онлайн • Всемирный чат активен";
+    });
+    socket.on("disconnect", () => {
+      chatStatusEl.textContent = "Нет связи с сервером (локальный режим)";
+    });
+    socket.on("chat:history", ({ messages }) => {
+      if (!Array.isArray(messages)) return;
+      messages.forEach(renderChatMessage);
+    });
+    socket.on("chat:message", (msg) => {
+      renderChatMessage(msg);
+    });
+  } else {
+    chatStatusEl.textContent = "Запустите через server.js для общего чата";
+  }
+
+  chatFormEl.addEventListener("submit", (e) => {
+    e.preventDefault();
+    setChatError("");
+
+    const nick = (chatNickEl.value || "Игрок").trim().slice(0, 24);
+    const text = chatTextEl.value.trim().slice(0, 500);
+
+    if (isGifFileOrUrl(null, text)) {
+      setChatError("GIF-ссылки и GIF-файлы запрещены!");
+      return;
+    }
+
+    let mediaToSend = pendingMedia;
+    if (!mediaToSend && text) {
+      const fromUrl = extractMediaFromUrl(text);
+      if (fromUrl?.blockedGif) {
+        setChatError("GIF запрещены!");
+        return;
+      }
+      if (fromUrl) {
+        mediaToSend = fromUrl;
+      }
+    }
+
+    if (!text && !mediaToSend) {
+      setChatError("Напишите сообщение или прикрепите картинку/видео.");
+      return;
+    }
+
+    const payload = {
+      nick,
+      text,
+      media: mediaToSend,
+      createdAt: Date.now()
+    };
+
+    if (socket && socket.connected) {
+      socket.emit("chat:send", payload, (res) => {
+        if (res && !res.ok) {
+          setChatError(res.error || "Ошибка отправки");
+        } else {
+          chatTextEl.value = "";
+          pendingMedia = null;
+          chatFileEl.value = "";
+          attachedBadgeEl.style.display = "none";
+        }
+      });
+    } else {
+      renderChatMessage({
+        ...payload,
+        id: `local_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
+      });
+      chatTextEl.value = "";
+      pendingMedia = null;
+      chatFileEl.value = "";
+      attachedBadgeEl.style.display = "none";
+    }
+  });
+
+  document.getElementById("btnStart").addEventListener("click", startSimulation);
+  document.getElementById("btnStop").addEventListener("click", () => stopSimulation("Остановлено вручную"));
+
+  renderObstaclesOnTracks();
+  initSetup();
+</script>
+</body>
+</html>
